@@ -11,7 +11,7 @@
    IDEA: un oficio registrado: cada frase es un documento que hay que sellar
    PICTURE: la cita enorme sobre papel, y al revelar, un sello de caucho
    COLOUR and TYPE: blanco papel, tinta negra, rojo Congreso (político) y azul tampón (Andoni); Libre Franklin + Source Serif
-   LAYOUT: una columna; cita arriba, botones gigantes abajo; en pantalla grande la rejilla de 14 perfiles */
+   LAYOUT: una columna; cita arriba, botones gigantes abajo; en pantalla grande los nombres de quien entra */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--card:light-dark(#f3f3f1,#1c1f24);--ink:light-dark(#111,#eceae4);--mute:light-dark(#5d5d5a,#a3a29c);--line:light-dark(#d9d8d3,#33373e);--pol:#c8102e;--and:#1f4fbf;--ok:#1d7d45;--bad:#b3261e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -69,8 +69,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--and);outline-of
 @media (prefers-reduced-motion:reduce){.stamp{animation:none}.bar i{transition:none}}
 .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
 .code{color:var(--pol);letter-spacing:.08em}.qr{background:#fff;padding:10px;border-radius:10px;line-height:0}.qr:empty{display:none}
-.dot{position:absolute;right:10px;top:50%;width:9px;height:9px;margin-top:-4px;border-radius:50%;background:var(--ok)}
 .codein{font:900 28px/1 "Libre Franklin",sans-serif;letter-spacing:.2em;text-transform:uppercase;width:7em;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
+.namein{font:700 18px/1.2 "Libre Franklin",sans-serif;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);min-width:min(100%,260px)}
+button[disabled]{cursor:default}
 @media (max-width:600px){.join{grid-template-columns:1fr}}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -103,145 +104,154 @@ const Q=[
 {t:"Lo que nosotros hemos hecho, cosa que no hizo usted, es engañar a la gente.",w:"P",who:"Mariano Rajoy",ctx:"Debate en el Congreso con Pedro Sánchez, 2016"},
 {t:"Sin otro particular que añadir a los particulares anteriormente expuestos, reciban un atento saludo.",w:"A"}
 ];
-const NAMES=Array.from({length:14},(_,i)=>"Jugador "+(i+1));
-const SECS=20, N=14;
+const SECS=20;
 const app=document.getElementById('app'), pill=document.getElementById('pill');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LBL={P:"Político",A:"Andoni"};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rid=()=>Math.random().toString(36).slice(2,10);
+const cleanName=s=>String(s||'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,20);
 let role=null, peer=null;
-const H={code:'',conns:new Map(),own:{},ph:'lobby',qi:0,ep:0,names:NAMES.slice(),sc:Array(N).fill(0),lr:Array(N).fill(-1),t0:0,ans:{},man:{},timer:null};
-const sn=store.get('poa-names');if(Array.isArray(sn)&&sn.length===N)H.names=sn.map(String);
-const P={conn:null,code:'',pid:store.get('poa-pid'),hs:null,key:'',t0:0,mine:null};
-
+// host: players = [{id,name,peer,sc,lr}]
+const H={code:'',conns:new Map(),pl:[],ph:'lobby',qi:0,ep:0,t0:0,ans:{},man:{},timer:null};
+const P={conn:null,code:'',id:store.get('poa-id')||rid(),name:store.get('poa-name')||'',joined:false,hs:null,key:'',t0:0,mine:null};
+store.set('poa-id',P.id);
 const say=t=>pill.textContent=t;
-const online=()=>{const m={};for(const k in H.own)m[k]=true;return m};
 const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join('');
 const joinUrl=()=>location.href.split('#')[0]+'#'+H.code;
+const live=p=>p.peer&&H.conns.has(p.peer);
 
 /* ---------- HOST NET ---------- */
 function startHost(){H.code=newCode();say('Abriendo sala…');
  peer=new Peer('poa-sala-'+H.code);
- peer.on('open',()=>{say('Sala '+H.code+' · 0 en móvil');hostRender()});
+ peer.on('open',()=>{pub();hostRender()});
  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();startHost()}else say('Error de conexión: '+e.type)});
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
  peer.on('connection',c=>{H.conns.set(c.peer,c);
   c.on('open',()=>send(c));
   c.on('data',d=>onPlayer(c,d));
-  c.on('close',()=>{H.conns.delete(c.peer);for(const k in H.own)if(H.own[k]===c.peer)delete H.own[k];pub();refresh()});});}
-function stateMsg(){return{type:'state',ph:H.ph,qi:H.qi,ep:H.ep,names:H.names,sc:H.sc,lr:H.lr,own:H.own}}
+  c.on('close',()=>{H.conns.delete(c.peer);pub();refresh()});});}
+function stateMsg(){return{type:'state',ph:H.ph,qi:H.qi,ep:H.ep,pl:H.pl.map(p=>({id:p.id,name:p.name,sc:p.sc,lr:p.lr}))}}
 function send(c){try{c.open&&c.send(stateMsg())}catch(e){}}
-function pub(){for(const c of H.conns.values())send(c);say('Sala '+H.code+' · '+Object.keys(H.own).length+' en móvil')}
+function pub(){for(const c of H.conns.values())send(c);say('Sala '+H.code+' · '+H.pl.filter(live).length+' conectados')}
 function onPlayer(c,d){if(!d||typeof d!=='object')return;
- if(d.type==='pick'){const pid=d.pid;
-  for(const k in H.own)if(H.own[k]===c.peer)delete H.own[k];
-  if(Number.isInteger(pid)&&pid>=0&&pid<N&&(!H.own[pid]||!H.conns.has(H.own[pid])))H.own[pid]=c.peer;
+ if(d.type==='join'){const id=String(d.id||'').slice(0,12),name=cleanName(d.name);if(!id||!name)return;
+  let p=H.pl.find(x=>x.id===id);
+  if(p){p.name=name;p.peer=c.peer}else{H.pl.push({id,name,peer:c.peer,sc:0,lr:-1})}
   pub();refresh()}
+ if(d.type==='leave'){H.pl=H.pl.filter(x=>x.peer!==c.peer||H.ph!=='lobby');pub();refresh()}
  if(d.type==='ans'&&H.ph==='q'&&d.qi===H.qi&&d.ep===H.ep&&(d.a==='P'||d.a==='A')){
-  const pid=Object.keys(H.own).find(k=>H.own[k]===c.peer);
-  if(pid!=null&&!H.ans[pid]){H.ans[pid]={a:d.a,ms:Math.max(0,Math.min(SECS*1000,+d.ms||0))};refresh()}}}
-function refresh(){if(H.ph==='q'||(H.ph==='lobby'&&!document.activeElement?.matches?.('.names input')))hostRender()}
+  const p=H.pl.find(x=>x.peer===c.peer);
+  if(p&&!H.ans[p.id]){H.ans[p.id]={a:d.a,ms:Math.max(0,Math.min(SECS*1000,+d.ms||0))};refresh()}}}
+function refresh(){if(H.ph==='q'||(H.ph==='lobby'&&!document.activeElement?.matches?.('#addn')))hostRender()}
 
 /* ---------- PLAYER NET ---------- */
-function startPlayer(code){P.code=code.toUpperCase().trim();say('Conectando a '+P.code+'…');
- if(!peer||peer.destroyed){peer=new Peer();peer.on('error',e=>{say('No encuentro la sala');if(e.type==='peer-unavailable'){P.code='';playerRender('No hay ninguna sala con ese código.')}});peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}})}
+function startPlayer(code){P.code=code.toUpperCase().trim();P.hs=null;say('Conectando a '+P.code+'…');
+ if(!peer||peer.destroyed){peer=new Peer();peer.on('error',e=>{if(e.type==='peer-unavailable'){P.code='';P.joined=false;say('Sin conectar');playerRender('No hay ninguna sala con ese código.')}else say('Error de conexión')});peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}})}
  const go=()=>{const c=peer.connect('poa-sala-'+P.code,{reliable:true});P.conn=c;
-  c.on('open',()=>{say('Sala '+P.code);if(Number.isInteger(P.pid))c.send({type:'pick',pid:P.pid})});
+  c.on('open',()=>{say('Sala '+P.code);c.send({type:'join',id:P.id,name:P.name})});
   c.on('data',d=>{if(d&&d.type==='state'){P.hs=d;playerRender()}});
-  c.on('close',()=>{say('Desconectado. Reintentando…');setTimeout(()=>P.code&&go(),1500)});};
+  c.on('close',()=>{if(!P.code)return;say('Desconectado. Reintentando…');setTimeout(()=>P.code&&go(),1500)});};
  peer.open?go():peer.once('open',go);}
-const mine=()=>P.hs&&Number.isInteger(P.pid)&&P.hs.own&&P.hs.own[P.pid]===peer?.id;
 
 /* ---------- HOME ---------- */
 function home(){role=null;app.innerHTML=`<h2>Frase de un político o frase de Andoni</h2>
 <p class="lead">${Q.length} frases. Diez salen de políticos españoles y diez del correo de Andoni a Tesorería. Responde rápido: acertar da hasta 1.000 puntos.</p>
 <div class="choose"><button id="bh"><strong>Presentar</strong><span>En la pantalla grande. Abre la sala, controla las preguntas y el marcador.</span></button>
-<button id="bp"><strong>Jugar</strong><span>Desde el móvil, con el código de la sala.</span></button></div>`;
+<button id="bp"><strong>Jugar</strong><span>Desde el móvil, con el código de la sala y tu nombre.</span></button></div>`;
  document.getElementById('bh').onclick=()=>{role='host';startHost();hostRender()};
  document.getElementById('bp').onclick=()=>{role='player';playerRender()};}
 
 /* ---------- HOST VIEWS ---------- */
+const ranked=()=>H.pl.slice().sort((a,b)=>b.sc-a.sc);
 function hostRender(){
  if(H.ph==='lobby')return hostLobby();
  if(H.ph==='end')return hostEnd();
- const q=Q[H.qi], on=online(), rev=H.ph==='reveal';
- const chips=H.names.map((n,i)=>{const a=H.man[i]||H.ans[i]?.a;let cls='chip'+(on[i]?' on':'');let s='';
-  if(rev){if(H.lr[i]>0){cls+=' ok';s='+'+H.lr[i]}else if(a){cls+=' bad';s='0'}else s='—'}
-  else if(a){cls+=H.man[i]?' '+a:' done';s=H.man[i]?LBL[a]:'respondió'}
-  return `<button class="${cls}" data-i="${i}"><span class="n">${esc(n)}</span><span class="s">${s}</span></button>`}).join('');
+ const q=Q[H.qi], rev=H.ph==='reveal';
+ const chips=H.pl.map(p=>{const a=H.man[p.id]||H.ans[p.id]?.a;let cls='chip'+(live(p)?' on':'');let s='';
+  if(rev){if(p.lr>0){cls+=' ok';s='+'+p.lr}else if(a){cls+=' bad';s='0'}else s='—'}
+  else if(a){cls+=H.man[p.id]?' '+a:' done';s=H.man[p.id]?LBL[a]:'respondió'}
+  return `<button class="${cls}" data-id="${esc(p.id)}"><span class="n">${esc(p.name)}</span><span class="s">${s}</span></button>`}).join('');
  const left=Math.max(0,SECS-(Date.now()-H.t0)/1000);
+ const n=Object.keys(H.ans).length+Object.keys(H.man).length;
  app.innerHTML=`<div class="meta"><span>Pregunta ${H.qi+1} de ${Q.length} · sala ${H.code}</span><span id="tl">${rev?'Revelada':Math.ceil(left)+' s'}</span></div>
 <div class="bar"><i id="tb" style="width:${rev?0:left/SECS*100}%"></i></div>
 <div class="doc${rev?' small':''}"><q>${esc(q.t)}</q>${rev?`<span class="stamp ${q.w}">${q.w==='A'?'ANDONI':'POLÍTICO'}</span>`:''}</div>
-${rev?`<p class="who">${q.w==='A'?'Andoni, en su correo a Tesorería':esc(q.who)}</p><p class="ctx">${q.w==='A'?'«[ANEM] Trámite pendiente Fase Final 2026», 26 de noviembre':esc(q.ctx)}</p>`:`<div class="legend"><span class="P">Político</span><span class="A">Andoni</span></div>`}
+${rev?`<p class="who">${q.w==='A'?'Andoni, en su correo a Tesorería':esc(q.who)}</p><p class="ctx">${q.w==='A'?'«[ANEM] Trámite pendiente Fase Final 2026», 26 de noviembre':esc(q.ctx)}</p>`:`<div class="legend"><span class="P">Político</span><span class="A">Andoni</span><span style="margin-inline-start:auto;color:var(--mute)">${n} de ${H.pl.length} han respondido</span></div>`}
 <div class="chips">${chips}</div>
-<p class="hint">${rev?'Verde: acierto, con los puntos de esta ronda.':'Quien no tenga móvil: toca su nombre para marcar Político, Andoni o nada.'}</p>
+<p class="hint">${rev?'Verde: acierto, con los puntos de esta ronda.':'Quien juegue sin móvil: toca su nombre para marcar Político, Andoni o nada.'}</p>
 <div class="row" style="margin-top:18px">${rev?`<button class="btn" id="nx">${H.qi+1<Q.length?'Siguiente pregunta':'Ver clasificación final'}</button>${top5()}`:`<button class="btn" id="rv">Revelar ya</button>`}</div>`;
- app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(rev)return;const i=+b.dataset.i;const c=H.man[i];H.man[i]=c==null?'P':c==='P'?'A':undefined;if(!H.man[i])delete H.man[i];hostRender()});
+ app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(rev)return;const id=b.dataset.id;const c=H.man[id];const nx=c==null?'P':c==='P'?'A':null;if(nx)H.man[id]=nx;else delete H.man[id];hostRender()});
  const rv=document.getElementById('rv');if(rv)rv.onclick=reveal;
  const nx=document.getElementById('nx');if(nx)nx.onclick=()=>H.qi+1<Q.length?ask(H.qi+1):finish();
 }
-function top5(){const r=H.names.map((n,i)=>({n,s:H.sc[i]})).sort((a,b)=>b.s-a.s).slice(0,5);
- return `<ol class="rank" style="flex:1 1 280px;margin:0">${r.map(x=>`<li><span>${esc(x.n)}</span><span>${x.s}</span></li>`).join('')}</ol>`}
-function hostLobby(){const on=online();
+function top5(){return `<ol class="rank" style="flex:1 1 280px;margin:0">${ranked().slice(0,5).map(p=>`<li><span>${esc(p.name)}</span><span>${p.sc}</span></li>`).join('')}</ol>`}
+function hostLobby(){
  app.innerHTML=`<div class="join"><div><h2>Sala <span class="code">${H.code||'…'}</span></h2>
-<p class="lead">Escanead el QR o entrad en <b>${esc(location.host+location.pathname)}</b>, pulsad <b>Jugar</b> y meted el código. Los perfiles con punto verde ya están conectados.</p></div><div id="qr" class="qr"></div></div>
-<div class="names">${H.names.map((n,i)=>`<label style="position:relative"><input data-i="${i}" value="${esc(n)}" aria-label="Perfil ${i+1}" maxlength="24">${on[i]?'<span class="dot"></span>':''}</label>`).join('')}</div>
-<div class="row"><button class="btn" id="go">Empezar el juego</button><span class="hint">${Object.keys(on).length} de ${N} conectados desde el móvil</span></div>`;
+<p class="lead">Escanead el QR, o entrad en <b>${esc(location.host+location.pathname)}</b>, pulsad <b>Jugar</b> y meted el código. Cada uno escribe su nombre.</p></div><div id="qr" class="qr"></div></div>
+<p class="meta"><span>${H.pl.length} ${H.pl.length===1?'jugador':'jugadores'}</span></p>
+<div class="chips">${H.pl.length?H.pl.map(p=>`<button class="chip${live(p)?' on':''}" data-id="${esc(p.id)}" title="Quitar"><span class="n">${esc(p.name)}</span><span class="s">quitar</span></button>`).join(''):'<p class="hint">Todavía no ha entrado nadie.</p>'}</div>
+<form id="addf" class="row" style="margin-bottom:20px"><input id="addn" class="namein" maxlength="20" placeholder="Nombre de alguien sin móvil" aria-label="Añadir jugador sin móvil"><button class="btn ghost">Añadir</button></form>
+<div class="row"><button class="btn" id="go" ${H.pl.length?'':'disabled style="opacity:.4"'}>Empezar el juego</button></div>`;
  if(H.code&&window.QRCode){try{new QRCode(document.getElementById('qr'),{text:joinUrl(),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){}}
- app.querySelectorAll('.names input').forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.i;H.names[i]=inp.value.trim()||('Jugador '+(i+1));store.set('poa-names',H.names);pub()});
- document.getElementById('go').onclick=()=>{H.sc=Array(N).fill(0);H.ep=Date.now()%1e9;ask(0)};
+ app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{H.pl=H.pl.filter(p=>p.id!==b.dataset.id);pub();hostRender()});
+ document.getElementById('addf').onsubmit=e=>{e.preventDefault();const v=cleanName(document.getElementById('addn').value);if(v){H.pl.push({id:'m'+rid(),name:v,peer:null,sc:0,lr:-1});pub();document.getElementById('addn').blur();hostRender()}};
+ document.getElementById('go').onclick=()=>{if(!H.pl.length)return;H.pl.forEach(p=>{p.sc=0;p.lr=-1});H.ep=Date.now()%1e9;ask(0)};
 }
-function ask(i){H.ph='q';H.qi=i;H.ans={};H.man={};H.lr=Array(N).fill(-1);H.t0=Date.now();pub();hostRender();
+function ask(i){H.ph='q';H.qi=i;H.ans={};H.man={};H.pl.forEach(p=>p.lr=-1);H.t0=Date.now();pub();hostRender();
  clearInterval(H.timer);H.timer=setInterval(()=>{const left=SECS-(Date.now()-H.t0)/1000;
   const tl=document.getElementById('tl'),tb=document.getElementById('tb');if(tl)tl.textContent=Math.max(0,Math.ceil(left))+' s';if(tb)tb.style.width=Math.max(0,left/SECS*100)+'%';
-  const on=Object.keys(H.own);if(left<=0||(on.length&&on.every(k=>H.ans[k]||H.man[k])))reveal()},250)}
+  const on=H.pl.filter(live);if(left<=0||(on.length&&on.every(p=>H.ans[p.id]||H.man[p.id])&&H.pl.every(p=>live(p)||H.man[p.id])))reveal()},250)}
 function reveal(){if(H.ph!=='q')return;clearInterval(H.timer);const w=Q[H.qi].w;
- for(let i=0;i<N;i++){const m=H.man[i],a=m||H.ans[i]?.a;let pts=0;
-  if(a===w)pts=m?600:500+Math.round(500*(1-H.ans[i].ms/(SECS*1000)));
-  H.lr[i]=a?pts:-1;H.sc[i]+=pts}
+ for(const p of H.pl){const m=H.man[p.id],a=m||H.ans[p.id]?.a;let pts=0;
+  if(a===w)pts=m?600:500+Math.round(500*(1-H.ans[p.id].ms/(SECS*1000)));
+  p.lr=a?pts:-1;p.sc+=pts}
  H.ph='reveal';pub();hostRender()}
 function finish(){H.ph='end';pub();hostRender()}
-function hostEnd(){const r=H.names.map((n,i)=>({n,s:H.sc[i]})).sort((a,b)=>b.s-a.s);
- const pod=[1,0,2].map(k=>r[k]?`<div class="p${k+1}">${esc(r[k].n)}<small>${r[k].s} pts</small></div>`:'<div></div>').join('');
+function hostEnd(){const r=ranked();
+ const pod=[1,0,2].map(k=>r[k]?`<div class="p${k+1}">${esc(r[k].name)}<small>${r[k].sc} pts</small></div>`:'<div></div>').join('');
  app.innerHTML=`<h2>Clasificación final</h2><p class="lead">Quien más distingue a un político de un correo a Tesorería.</p>
-<div class="podium">${pod}</div><ol class="rank">${r.map(x=>`<li><span>${esc(x.n)}</span><span>${x.s} pts</span></li>`).join('')}</ol>
+<div class="podium">${pod}</div><ol class="rank">${r.map(p=>`<li><span>${esc(p.name)}</span><span>${p.sc} pts</span></li>`).join('')}</ol>
 <div class="row"><button class="btn" id="again">Jugar otra vez</button></div>`;
  document.getElementById('again').onclick=()=>{H.ph='lobby';pub();hostRender()}}
 
 /* ---------- PLAYER VIEWS ---------- */
 function playerRender(msg){
- if(!P.code){const pre=(location.hash||'').slice(1).replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase();
-  app.innerHTML=`<h2>Entra en la sala</h2><p class="lead">${msg?esc(msg)+' ':''}Escribe el código de 4 letras que sale en la pantalla grande.</p>
-<form id="f" class="row"><input id="code" class="codein" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(pre)}" placeholder="ABCD" aria-label="Código de sala"><button class="btn">Entrar</button></form>`;
-  document.getElementById('f').onsubmit=e=>{e.preventDefault();const v=document.getElementById('code').value.replace(/[^A-Za-z]/g,'');if(v.length===4){startPlayer(v);playerRender()}};return}
+ if(!P.code||!P.joined){const pre=P.code||(location.hash||'').slice(1).replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase();
+  app.innerHTML=`<h2>Entra en la sala</h2><p class="lead">${msg?esc(msg)+' ':''}Escribe el código de la pantalla grande y tu nombre.</p>
+<form id="f" style="display:grid;gap:12px;max-width:420px"><input id="code" class="codein" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(pre)}" placeholder="ABCD" aria-label="Código de sala">
+<input id="nm" class="namein" maxlength="20" autocomplete="nickname" value="${esc(P.name)}" placeholder="Tu nombre" aria-label="Tu nombre"><button class="btn">Entrar</button></form>`;
+  const nm=document.getElementById('nm');if(pre.length===4)nm.focus();
+  document.getElementById('f').onsubmit=e=>{e.preventDefault();const v=document.getElementById('code').value.replace(/[^A-Za-z]/g,'');const n=cleanName(nm.value);
+   if(v.length!==4){playerRender('El código tiene 4 letras.');return}if(!n){playerRender('Pon tu nombre.');return}
+   P.name=n;store.set('poa-name',n);P.joined=true;
+   if(P.conn&&P.conn.open&&P.code===v.toUpperCase())P.conn.send({type:'join',id:P.id,name:P.name});else{try{P.conn&&P.conn.close()}catch(e){}P.code='';startPlayer(v)}
+   playerRender()};return}
  const hs=P.hs;
- if(!hs){app.innerHTML=`<h2>Conectando con la sala ${esc(P.code)}…</h2><p class="lead">Si tarda mucho, comprueba el código.</p><button class="btn ghost" id="bk">Cambiar código</button>`;document.getElementById('bk').onclick=()=>{P.code='';try{P.conn&&P.conn.close()}catch(e){}playerRender()};return}
- const names=Array.isArray(hs.names)?hs.names:NAMES, own=hs.own||{};
- if(!mine()){
-  app.innerHTML=`<h2>¿Quién eres?</h2><p class="lead">Elige tu perfil.</p><div class="chips">${names.slice(0,N).map((n,i)=>{const t=own[i]&&own[i]!==peer.id;return `<button class="chip${t?' on':''}" data-i="${i}" ${t?'disabled style="opacity:.45"':''}><span class="n">${esc(n)}</span><span class="s">${t?'cogido':''}</span></button>`}).join('')}</div>`;
-  app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{P.pid=+b.dataset.i;store.set('poa-pid',P.pid);P.conn.send({type:'pick',pid:P.pid})});return}
- const me=esc(names[P.pid]), sc=(hs.sc||[])[P.pid]||0;
+ if(!hs){app.innerHTML=`<h2>Conectando con la sala ${esc(P.code)}…</h2><p class="lead">Si tarda mucho, comprueba el código.</p><button class="btn ghost" id="bk">Cambiar código</button>`;document.getElementById('bk').onclick=()=>{const c=P.conn;P.code='';P.joined=false;try{c&&c.close()}catch(e){}playerRender()};return}
+ const me=(hs.pl||[]).find(p=>p.id===P.id);
+ if(!me){app.innerHTML=`<h2>Entrando…</h2><p class="lead">Esperando a que la sala te acepte.</p>`;return}
+ const nm=esc(me.name), sc=me.sc||0;
  const key=hs.ph+':'+hs.ep+':'+hs.qi;
  if(key!==P.key){P.key=key;if(hs.ph==='q'){P.t0=Date.now();P.mine=null}}
- if(hs.ph==='lobby'){app.innerHTML=`<h2>Hola, ${me}</h2><p class="lead">Estás dentro. Mira la pantalla grande: el juego empieza enseguida.</p><button class="btn ghost" id="ch">Cambiar de perfil</button>`;document.getElementById('ch').onclick=()=>{P.pid=null;store.set('poa-pid',null);P.conn.send({type:'pick',pid:-1})};return}
- if(hs.ph==='end'){const ord=(hs.sc||[]).map((s,i)=>({s,i})).sort((a,b)=>b.s-a.s).findIndex(x=>x.i===P.pid)+1;
-  app.innerHTML=`<h2>Fin del juego</h2><p class="big">${ord}º</p><p class="lead">${me}, has hecho ${sc} puntos.</p>`;return}
+ if(hs.ph==='lobby'){app.innerHTML=`<h2>¡Dentro, ${nm}!</h2><p class="lead">¿Ves tu nombre en la pantalla grande? El juego empieza enseguida.</p><button class="btn ghost" id="ch">Cambiar nombre</button>`;document.getElementById('ch').onclick=()=>{P.joined=false;playerRender()};return}
+ if(hs.ph==='end'){const ord=(hs.pl||[]).slice().sort((a,b)=>b.sc-a.sc).findIndex(p=>p.id===P.id)+1;
+  app.innerHTML=`<h2>Fin del juego</h2><p class="big">${ord}º</p><p class="lead">${nm}, has hecho ${sc} puntos.</p>`;return}
  const q=Q[hs.qi]||Q[0];
- if(hs.ph==='q'){app.innerHTML=`<div class="meta"><span>Pregunta ${hs.qi+1} de ${Q.length}</span><span>${me} · ${sc} pts</span></div>
+ if(hs.ph==='q'){app.innerHTML=`<div class="meta"><span>Pregunta ${hs.qi+1} de ${Q.length}</span><span>${nm} · ${sc} pts</span></div>
 <div class="doc small"><q>${esc(q.t)}</q></div>
 <div class="answers"><button class="P${P.mine==='P'?' mine':''}" data-a="P" ${P.mine?'disabled':''}>Político</button><button class="A${P.mine==='A'?' mine':''}" data-a="A" ${P.mine?'disabled':''}>Andoni</button></div>
 ${P.mine?'<p class="lead" style="margin-top:16px">Respuesta enviada. Mira la pantalla grande.</p>':''}`;
   app.querySelectorAll('.answers button').forEach(b=>b.onclick=()=>{if(P.mine)return;P.mine=b.dataset.a;P.conn.send({type:'ans',qi:hs.qi,ep:hs.ep,a:P.mine,ms:Date.now()-P.t0});playerRender()});return}
- if(hs.ph==='reveal'){const pts=(hs.lr||[])[P.pid];const ok=pts>0;
-  app.innerHTML=`<div class="meta"><span>Pregunta ${hs.qi+1} de ${Q.length}</span><span>${me} · ${sc} pts</span></div>
+ if(hs.ph==='reveal'){const pts=me.lr;const ok=pts>0;
+  app.innerHTML=`<div class="meta"><span>Pregunta ${hs.qi+1} de ${Q.length}</span><span>${nm} · ${sc} pts</span></div>
 <p class="big ${ok?'res-ok':'res-bad'}">${pts==null||pts<0?'Sin respuesta':ok?'+'+pts:'Fallo'}</p>
 <div class="doc small"><q>${esc(q.t)}</q><span class="stamp ${q.w}">${q.w==='A'?'ANDONI':'POLÍTICO'}</span></div>
 <p class="who">${q.w==='A'?'Andoni, en su correo a Tesorería':esc(q.who)}</p>${q.w==='P'?`<p class="ctx">${esc(q.ctx)}</p>`:''}`}
 }
 
 if(!window.Peer){say('No se pudo cargar la conexión');}
-if(/^#[A-Za-z]{4}$/.test(location.hash)){role='player';startPlayer(location.hash.slice(1));playerRender()}else home();
+if(/^#[A-Za-z]{4}$/.test(location.hash)){role='player';P.code=location.hash.slice(1).toUpperCase();playerRender()}else home();
 }
 
 </script>
