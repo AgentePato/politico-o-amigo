@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Político o Andoni?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;700;900&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;1,8..60,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juego de fiesta con cara de expediente administrativo, seco y con guasa
+   IDEA: un oficio registrado: cada frase es un documento que hay que sellar
+   PICTURE: la cita enorme sobre papel, y al revelar, un sello de caucho
+   COLOUR and TYPE: blanco papel, tinta negra, rojo Congreso (político) y azul tampón (Andoni); Libre Franklin + Source Serif
+   LAYOUT: una columna; cita arriba, botones gigantes abajo; en pantalla grande la rejilla de 14 perfiles */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--card:light-dark(#f3f3f1,#1c1f24);--ink:light-dark(#111,#eceae4);--mute:light-dark(#5d5d5a,#a3a29c);--line:light-dark(#d9d8d3,#33373e);--pol:#c8102e;--and:#1f4fbf;--ok:#1d7d45;--bad:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:2px solid var(--ink)}
+header h1{margin:0;font-size:20px;font-weight:900;letter-spacing:-.01em}
+header h1 b{color:var(--pol)}header h1 i{font-style:normal;color:var(--and)}
+.pill{margin-inline-start:auto;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
+main{max-width:1100px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px) 60px}
+h2{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 12px;font-weight:900;text-wrap:balance}
+p.lead{color:var(--mute);margin:0 0 24px;max-width:60ch}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:10px 18px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--and);outline-offset:2px}
+.btn{background:var(--ink);color:var(--bg)}.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.choose{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.choose button{text-align:start;min-height:150px;padding:22px;border:2px solid var(--ink);background:var(--card);color:var(--ink);display:flex;flex-direction:column;justify-content:flex-end;gap:6px}
+.choose button strong{font-size:26px;font-weight:900}.choose button span{font-weight:500;color:var(--mute)}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px;margin:18px 0}
+.names input{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);font-weight:700;margin-bottom:10px}
+.bar{height:10px;background:var(--card);border-radius:99px;overflow:hidden;margin-bottom:22px}.bar i{display:block;height:100%;background:var(--ink);transition:width .25s linear}
+.doc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:clamp(22px,4vw,48px);margin-bottom:22px;overflow:hidden}
+.doc::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:repeating-linear-gradient(var(--pol) 0 14px,var(--and) 14px 28px)}
+.doc q{display:block;font:500 clamp(22px,3.4vw,40px)/1.25 "Source Serif 4",Georgia,serif;quotes:"«" "»";text-wrap:pretty}
+.doc.small q{font-size:clamp(18px,2.4vw,26px)}
+.stamp{position:absolute;right:clamp(10px,3vw,36px);bottom:clamp(10px,2vw,24px);transform:rotate(-8deg);border:4px solid currentColor;border-radius:8px;padding:6px 14px;font-weight:900;font-size:clamp(20px,3vw,34px);letter-spacing:.02em;opacity:.92;animation:thud .35s cubic-bezier(.2,1.6,.4,1)}
+.stamp.P{color:var(--pol)}.stamp.A{color:var(--and)}
+@keyframes thud{from{transform:rotate(-8deg) scale(2.2);opacity:0}}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.answers button{min-height:clamp(90px,16vh,160px);font-size:clamp(22px,3.5vw,34px);font-weight:900;color:#fff;border-radius:16px}
+.answers .P{background:var(--pol)}.answers .A{background:var(--and)}
+.answers button[disabled]{opacity:.35;cursor:default}.answers button.mine{opacity:1;outline:4px solid var(--ink);outline-offset:3px}
+.who{font-size:clamp(22px,3vw,32px);font-weight:900;margin:0}.ctx{color:var(--mute);margin:4px 0 0}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px;margin:18px 0}
+.chip{position:relative;display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--ink);border:2px solid transparent;font-weight:700;font-size:14px;text-align:start}
+.chip .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .s{font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}
+.chip.on::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.chip.P{border-color:var(--pol)}.chip.A{border-color:var(--and)}.chip.done{border-color:var(--ink)}
+.chip.ok{background:var(--ok);color:#fff}.chip.ok .s{color:#fff}.chip.bad{background:var(--bad);color:#fff}.chip.bad .s{color:#fff}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.rank{list-style:none;padding:0;margin:16px 0;display:grid;gap:6px;counter-reset:r}
+.rank li{counter-increment:r;display:grid;grid-template-columns:2.2em 1fr auto;gap:10px;align-items:center;padding:10px 14px;background:var(--card);border-radius:10px;font-weight:700}
+.rank li::before{content:counter(r);font-weight:900;color:var(--mute)}
+.rank li span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:20px 0}
+.podium div{background:var(--card);border-top:6px solid var(--ink);border-radius:8px 8px 0 0;padding:14px 10px;text-align:center;font-weight:900}
+.podium div small{display:block;font-weight:700;color:var(--mute)}
+.podium .p1{min-height:200px;border-color:var(--pol)}.podium .p2{min-height:150px;border-color:var(--and)}.podium .p3{min-height:110px}
+.big{font-size:clamp(40px,8vw,80px);font-weight:900;line-height:1;margin:10px 0}
+.res-ok{color:var(--ok)}.res-bad{color:var(--bad)}
+.legend{display:flex;gap:16px;font-weight:900;font-size:18px}.legend .P{color:var(--pol)}.legend .A{color:var(--and)}
+@media (max-width:600px){.answers{grid-template-columns:1fr}.stamp{position:static;display:inline-block;margin-top:16px}}
+@media (prefers-reduced-motion:reduce){.stamp{animation:none}.bar i{transition:none}}
+.join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+.code{color:var(--pol);letter-spacing:.08em}.qr{background:#fff;padding:10px;border-radius:10px;line-height:0}.qr:empty{display:none}
+.dot{position:absolute;right:10px;top:50%;width:9px;height:9px;margin-top:-4px;border-radius:50%;background:var(--ok)}
+.codein{font:900 28px/1 "Libre Franklin",sans-serif;letter-spacing:.2em;text-transform:uppercase;width:7em;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink)}
+@media (max-width:600px){.join{grid-template-columns:1fr}}
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<header><h1>¿<b>Político</b> o <i>Andoni</i>?</h1><span class="pill" id="pill">Sin conectar</span></header>
+<main id="app"></main>
+<script>
+{
+const Q=[
+{t:"Entendemos que saber qué se ha hecho y comprender por qué se ha hecho constituyen dos aspectos complementarios de una misma realidad.",w:"A"},
+{t:"Haré todo lo que pueda y un poco más de lo que pueda si es que eso es posible, y haré todo lo posible e incluso lo imposible si también lo imposible es posible.",w:"P",who:"Mariano Rajoy",ctx:"Presidente del Gobierno (PP)"},
+{t:"Los diez euros conservan su valor nominal, pero cambia de manera sustancial quién termina sufragándolos y por qué termina haciéndolo.",w:"A"},
+{t:"El dinero público no es de nadie.",w:"P",who:"Carmen Calvo",ctx:"Ministra de Cultura (PSOE) con Zapatero"},
+{t:"La moderación del importe no convierte esa consecuencia en inexistente.",w:"A"},
+{t:"La indemnización que se pactó fue una indemnización en diferido. Y como fue una indemnización en diferido, en forma, efectivamente, de simulación, o de lo que hubiera sido en diferido en partes de lo que antes era una retribución, tenía que tener la retención a la Seguridad Social.",w:"P",who:"María Dolores de Cospedal",ctx:"Secretaria general del PP, sobre el despido de Bárcenas (2013)"},
+{t:"Esto no es como el agua que cae del cielo sin que se sepa exactamente por qué.",w:"P",who:"Mariano Rajoy",ctx:"Presidente del Gobierno (PP), 2015"},
+{t:"La afirmación de que una información fue comunicada y la posibilidad de consultar la comunicación en que se transmitió constituyen elementos distintos.",w:"A"},
+{t:"Yo, natural de Portugalete, mayor de edad y en pleno uso de mis facultades mentales, me dirijo nuevamente a ustedes.",w:"A"},
+{t:"Les sugiero que estén atentos al próximo acontecimiento histórico que se producirá en nuestro planeta.",w:"P",who:"Leire Pajín",ctx:"Secretaria de Organización del PSOE, 2009 (sobre Obama y Zapatero)"},
+{t:"La identidad de la cantidad no elimina la diferencia entre ambas situaciones.",w:"A"},
+{t:"Las circunstancias son las que son y toca hacer de la necesidad virtud.",w:"P",who:"Pedro Sánchez",ctx:"Debate de investidura, 2023"},
+{t:"Cuestión distinta, considerablemente más compleja y, por fortuna para la extensión de este escrito, ajena al objeto inmediato de la presente comunicación.",w:"A"},
+{t:"Uno no es un buen negociador si va diciendo lo que va a ceder.",w:"P",who:"Mariano Rajoy",ctx:"Presidente del Gobierno (PP)"},
+{t:"Esta observación se formula con el alcance que le es propio.",w:"A"},
+{t:"Me ha pasado una cosa verdaderamente notable, que lo he escrito aquí y no entiendo mi letra.",w:"P",who:"Mariano Rajoy",ctx:"En el Congreso, 2016, justo después de liarse leyendo sus notas"},
+{t:"Confiamos en que el detenimiento de esta comunicación permita que nuestra posición quede recogida en todos sus extremos y que resulte innecesario volver sobre ellos.",w:"A"},
+{t:"Cuando ha habido que actuar algunos hemos hecho lo que teníamos que hacer.",w:"P",who:"María Dolores de Cospedal",ctx:"Secretaria general del PP, entrevista en RNE (2014)"},
+{t:"Lo que nosotros hemos hecho, cosa que no hizo usted, es engañar a la gente.",w:"P",who:"Mariano Rajoy",ctx:"Debate en el Congreso con Pedro Sánchez, 2016"},
+{t:"Sin otro particular que añadir a los particulares anteriormente expuestos, reciban un atento saludo.",w:"A"}
+];
+const NAMES=Array.from({length:14},(_,i)=>"Jugador "+(i+1));
+const SECS=20, N=14;
+const app=document.getElementById('app'), pill=document.getElementById('pill');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LBL={P:"Político",A:"Andoni"};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let role=null, peer=null;
+const H={code:'',conns:new Map(),own:{},ph:'lobby',qi:0,ep:0,names:NAMES.slice(),sc:Array(N).fill(0),lr:Array(N).fill(-1),t0:0,ans:{},man:{},timer:null};
+const sn=store.get('poa-names');if(Array.isArray(sn)&&sn.length===N)H.names=sn.map(String);
+const P={conn:null,code:'',pid:store.get('poa-pid'),hs:null,key:'',t0:0,mine:null};
+
+const say=t=>pill.textContent=t;
+const online=()=>{const m={};for(const k in H.own)m[k]=true;return m};
+const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join('');
+const joinUrl=()=>location.href.split('#')[0]+'#'+H.code;
+
+/* ---------- HOST NET ---------- */
+function startHost(){H.code=newCode();say('Abriendo sala…');
+ peer=new Peer('poa-sala-'+H.code);
+ peer.on('open',()=>{say('Sala '+H.code+' · 0 en móvil');hostRender()});
+ peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();startHost()}else say('Error de conexión: '+e.type)});
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+ peer.on('connection',c=>{H.conns.set(c.peer,c);
+  c.on('open',()=>send(c));
+  c.on('data',d=>onPlayer(c,d));
+  c.on('close',()=>{H.conns.delete(c.peer);for(const k in H.own)if(H.own[k]===c.peer)delete H.own[k];pub();refresh()});});}
+function stateMsg(){return{type:'state',ph:H.ph,qi:H.qi,ep:H.ep,names:H.names,sc:H.sc,lr:H.lr,own:H.own}}
+function send(c){try{c.open&&c.send(stateMsg())}catch(e){}}
+function pub(){for(const c of H.conns.values())send(c);say('Sala '+H.code+' · '+Object.keys(H.own).length+' en móvil')}
+function onPlayer(c,d){if(!d||typeof d!=='object')return;
+ if(d.type==='pick'){const pid=d.pid;
+  for(const k in H.own)if(H.own[k]===c.peer)delete H.own[k];
+  if(Number.isInteger(pid)&&pid>=0&&pid<N&&(!H.own[pid]||!H.conns.has(H.own[pid])))H.own[pid]=c.peer;
+  pub();refresh()}
+ if(d.type==='ans'&&H.ph==='q'&&d.qi===H.qi&&d.ep===H.ep&&(d.a==='P'||d.a==='A')){
+  const pid=Object.keys(H.own).find(k=>H.own[k]===c.peer);
+  if(pid!=null&&!H.ans[pid]){H.ans[pid]={a:d.a,ms:Math.max(0,Math.min(SECS*1000,+d.ms||0))};refresh()}}}
+function refresh(){if(H.ph==='q'||(H.ph==='lobby'&&!document.activeElement?.matches?.('.names input')))hostRender()}
+
+/* ---------- PLAYER NET ---------- */
+function startPlayer(code){P.code=code.toUpperCase().trim();say('Conectando a '+P.code+'…');
+ if(!peer||peer.destroyed){peer=new Peer();peer.on('error',e=>{say('No encuentro la sala');if(e.type==='peer-unavailable'){P.code='';playerRender('No hay ninguna sala con ese código.')}});peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}})}
+ const go=()=>{const c=peer.connect('poa-sala-'+P.code,{reliable:true});P.conn=c;
+  c.on('open',()=>{say('Sala '+P.code);if(Number.isInteger(P.pid))c.send({type:'pick',pid:P.pid})});
+  c.on('data',d=>{if(d&&d.type==='state'){P.hs=d;playerRender()}});
+  c.on('close',()=>{say('Desconectado. Reintentando…');setTimeout(()=>P.code&&go(),1500)});};
+ peer.open?go():peer.once('open',go);}
+const mine=()=>P.hs&&Number.isInteger(P.pid)&&P.hs.own&&P.hs.own[P.pid]===peer?.id;
+
+/* ---------- HOME ---------- */
+function home(){role=null;app.innerHTML=`<h2>Frase de un político o frase de Andoni</h2>
+<p class="lead">${Q.length} frases. Diez salen de políticos españoles y diez del correo de Andoni a Tesorería. Responde rápido: acertar da hasta 1.000 puntos.</p>
+<div class="choose"><button id="bh"><strong>Presentar</strong><span>En la pantalla grande. Abre la sala, controla las preguntas y el marcador.</span></button>
+<button id="bp"><strong>Jugar</strong><span>Desde el móvil, con el código de la sala.</span></button></div>`;
+ document.getElementById('bh').onclick=()=>{role='host';startHost();hostRender()};
+ document.getElementById('bp').onclick=()=>{role='player';playerRender()};}
+
+/* ---------- HOST VIEWS ---------- */
+function hostRender(){
+ if(H.ph==='lobby')return hostLobby();
+ if(H.ph==='end')return hostEnd();
+ const q=Q[H.qi], on=online(), rev=H.ph==='reveal';
+ const chips=H.names.map((n,i)=>{const a=H.man[i]||H.ans[i]?.a;let cls='chip'+(on[i]?' on':'');let s='';
+  if(rev){if(H.lr[i]>0){cls+=' ok';s='+'+H.lr[i]}else if(a){cls+=' bad';s='0'}else s='—'}
+  else if(a){cls+=H.man[i]?' '+a:' done';s=H.man[i]?LBL[a]:'respondió'}
+  return `<button class="${cls}" data-i="${i}"><span class="n">${esc(n)}</span><span class="s">${s}</span></button>`}).join('');
+ const left=Math.max(0,SECS-(Date.now()-H.t0)/1000);
+ app.innerHTML=`<div class="meta"><span>Pregunta ${H.qi+1} de ${Q.length} · sala ${H.code}</span><span id="tl">${rev?'Revelada':Math.ceil(left)+' s'}</span></div>
+<div class="bar"><i id="tb" style="width:${rev?0:left/SECS*100}%"></i></div>
+<div class="doc${rev?' small':''}"><q>${esc(q.t)}</q>${rev?`<span class="stamp ${q.w}">${q.w==='A'?'ANDONI':'POLÍTICO'}</span>`:''}</div>
+${rev?`<p class="who">${q.w==='A'?'Andoni, en su correo a Tesorería':esc(q.who)}</p><p class="ctx">${q.w==='A'?'«[ANEM] Trámite pendiente Fase Final 2026», 26 de noviembre':esc(q.ctx)}</p>`:`<div class="legend"><span class="P">Político</span><span class="A">Andoni</span></div>`}
+<div class="chips">${chips}</div>
+<p class="hint">${rev?'Verde: acierto, con los puntos de esta ronda.':'Quien no tenga móvil: toca su nombre para marcar Político, Andoni o nada.'}</p>
+<div class="row" style="margin-top:18px">${rev?`<button class="btn" id="nx">${H.qi+1<Q.length?'Siguiente pregunta':'Ver clasificación final'}</button>${top5()}`:`<button class="btn" id="rv">Revelar ya</button>`}</div>`;
+ app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(rev)return;const i=+b.dataset.i;const c=H.man[i];H.man[i]=c==null?'P':c==='P'?'A':undefined;if(!H.man[i])delete H.man[i];hostRender()});
+ const rv=document.getElementById('rv');if(rv)rv.onclick=reveal;
+ const nx=document.getElementById('nx');if(nx)nx.onclick=()=>H.qi+1<Q.length?ask(H.qi+1):finish();
+}
+function top5(){const r=H.names.map((n,i)=>({n,s:H.sc[i]})).sort((a,b)=>b.s-a.s).slice(0,5);
+ return `<ol class="rank" style="flex:1 1 280px;margin:0">${r.map(x=>`<li><span>${esc(x.n)}</span><span>${x.s}</span></li>`).join('')}</ol>`}
+function hostLobby(){const on=online();
+ app.innerHTML=`<div class="join"><div><h2>Sala <span class="code">${H.code||'…'}</span></h2>
+<p class="lead">Escanead el QR o entrad en <b>${esc(location.host+location.pathname)}</b>, pulsad <b>Jugar</b> y meted el código. Los perfiles con punto verde ya están conectados.</p></div><div id="qr" class="qr"></div></div>
+<div class="names">${H.names.map((n,i)=>`<label style="position:relative"><input data-i="${i}" value="${esc(n)}" aria-label="Perfil ${i+1}" maxlength="24">${on[i]?'<span class="dot"></span>':''}</label>`).join('')}</div>
+<div class="row"><button class="btn" id="go">Empezar el juego</button><span class="hint">${Object.keys(on).length} de ${N} conectados desde el móvil</span></div>`;
+ if(H.code&&window.QRCode){try{new QRCode(document.getElementById('qr'),{text:joinUrl(),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){}}
+ app.querySelectorAll('.names input').forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.i;H.names[i]=inp.value.trim()||('Jugador '+(i+1));store.set('poa-names',H.names);pub()});
+ document.getElementById('go').onclick=()=>{H.sc=Array(N).fill(0);H.ep=Date.now()%1e9;ask(0)};
+}
+function ask(i){H.ph='q';H.qi=i;H.ans={};H.man={};H.lr=Array(N).fill(-1);H.t0=Date.now();pub();hostRender();
+ clearInterval(H.timer);H.timer=setInterval(()=>{const left=SECS-(Date.now()-H.t0)/1000;
+  const tl=document.getElementById('tl'),tb=document.getElementById('tb');if(tl)tl.textContent=Math.max(0,Math.ceil(left))+' s';if(tb)tb.style.width=Math.max(0,left/SECS*100)+'%';
+  const on=Object.keys(H.own);if(left<=0||(on.length&&on.every(k=>H.ans[k]||H.man[k])))reveal()},250)}
+function reveal(){if(H.ph!=='q')return;clearInterval(H.timer);const w=Q[H.qi].w;
+ for(let i=0;i<N;i++){const m=H.man[i],a=m||H.ans[i]?.a;let pts=0;
+  if(a===w)pts=m?600:500+Math.round(500*(1-H.ans[i].ms/(SECS*1000)));
+  H.lr[i]=a?pts:-1;H.sc[i]+=pts}
+ H.ph='reveal';pub();hostRender()}
+function finish(){H.ph='end';pub();hostRender()}
+function hostEnd(){const r=H.names.map((n,i)=>({n,s:H.sc[i]})).sort((a,b)=>b.s-a.s);
+ const pod=[1,0,2].map(k=>r[k]?`<div class="p${k+1}">${esc(r[k].n)}<small>${r[k].s} pts</small></div>`:'<div></div>').join('');
+ app.innerHTML=`<h2>Clasificación final</h2><p class="lead">Quien más distingue a un político de un correo a Tesorería.</p>
+<div class="podium">${pod}</div><ol class="rank">${r.map(x=>`<li><span>${esc(x.n)}</span><span>${x.s} pts</span></li>`).join('')}</ol>
+<div class="row"><button class="btn" id="again">Jugar otra vez</button></div>`;
+ document.getElementById('again').onclick=()=>{H.ph='lobby';pub();hostRender()}}
+
+/* ---------- PLAYER VIEWS ---------- */
+function playerRender(msg){
+ if(!P.code){const pre=(location.hash||'').slice(1).replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase();
+  app.innerHTML=`<h2>Entra en la sala</h2><p class="lead">${msg?esc(msg)+' ':''}Escribe el código de 4 letras que sale en la pantalla grande.</p>
+<form id="f" class="row"><input id="code" class="codein" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(pre)}" placeholder="ABCD" aria-label="Código de sala"><button class="btn">Entrar</button></form>`;
+  document.getElementById('f').onsubmit=e=>{e.preventDefault();const v=document.getElementById('code').value.replace(/[^A-Za-z]/g,'');if(v.length===4){startPlayer(v);playerRender()}};return}
+ const hs=P.hs;
+ if(!hs){app.innerHTML=`<h2>Conectando con la sala ${esc(P.code)}…</h2><p class="lead">Si tarda mucho, comprueba el código.</p><button class="btn ghost" id="bk">Cambiar código</button>`;document.getElementById('bk').onclick=()=>{P.code='';try{P.conn&&P.conn.close()}catch(e){}playerRender()};return}
+ const names=Array.isArray(hs.names)?hs.names:NAMES, own=hs.own||{};
+ if(!mine()){
+  app.innerHTML=`<h2>¿Quién eres?</h2><p class="lead">Elige tu perfil.</p><div class="chips">${names.slice(0,N).map((n,i)=>{const t=own[i]&&own[i]!==peer.id;return `<button class="chip${t?' on':''}" data-i="${i}" ${t?'disabled style="opacity:.45"':''}><span class="n">${esc(n)}</span><span class="s">${t?'cogido':''}</span></button>`}).join('')}</div>`;
+  app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{P.pid=+b.dataset.i;store.set('poa-pid',P.pid);P.conn.send({type:'pick',pid:P.pid})});return}
+ const me=esc(names[P.pid]), sc=(hs.sc||[])[P.pid]||0;
+ const key=hs.ph+':'+hs.ep+':'+hs.qi;
+ if(key!==P.key){P.key=key;if(hs.ph==='q'){P.t0=Date.now();P.mine=null}}
+ if(hs.ph==='lobby'){app.innerHTML=`<h2>Hola, ${me}</h2><p class="lead">Estás dentro. Mira la pantalla grande: el juego empieza enseguida.</p><button class="btn ghost" id="ch">Cambiar de perfil</button>`;document.getElementById('ch').onclick=()=>{P.pid=null;store.set('poa-pid',null);P.conn.send({type:'pick',pid:-1})};return}
+ if(hs.ph==='end'){const ord=(hs.sc||[]).map((s,i)=>({s,i})).sort((a,b)=>b.s-a.s).findIndex(x=>x.i===P.pid)+1;
+  app.innerHTML=`<h2>Fin del juego</h2><p class="big">${ord}º</p><p class="lead">${me}, has hecho ${sc} puntos.</p>`;return}
+ const q=Q[hs.qi]||Q[0];
+ if(hs.ph==='q'){app.innerHTML=`<div class="meta"><span>Pregunta ${hs.qi+1} de ${Q.length}</span><span>${me} · ${sc} pts</span></div>
+<div class="doc small"><q>${esc(q.t)}</q></div>
+<div class="answers"><button class="P${P.mine==='P'?' mine':''}" data-a="P" ${P.mine?'disabled':''}>Político</button><button class="A${P.mine==='A'?' mine':''}" data-a="A" ${P.mine?'disabled':''}>Andoni</button></div>
+${P.mine?'<p class="lead" style="margin-top:16px">Respuesta enviada. Mira la pantalla grande.</p>':''}`;
+  app.querySelectorAll('.answers button').forEach(b=>b.onclick=()=>{if(P.mine)return;P.mine=b.dataset.a;P.conn.send({type:'ans',qi:hs.qi,ep:hs.ep,a:P.mine,ms:Date.now()-P.t0});playerRender()});return}
+ if(hs.ph==='reveal'){const pts=(hs.lr||[])[P.pid];const ok=pts>0;
+  app.innerHTML=`<div class="meta"><span>Pregunta ${hs.qi+1} de ${Q.length}</span><span>${me} · ${sc} pts</span></div>
+<p class="big ${ok?'res-ok':'res-bad'}">${pts==null||pts<0?'Sin respuesta':ok?'+'+pts:'Fallo'}</p>
+<div class="doc small"><q>${esc(q.t)}</q><span class="stamp ${q.w}">${q.w==='A'?'ANDONI':'POLÍTICO'}</span></div>
+<p class="who">${q.w==='A'?'Andoni, en su correo a Tesorería':esc(q.who)}</p>${q.w==='P'?`<p class="ctx">${esc(q.ctx)}</p>`:''}`}
+}
+
+if(!window.Peer){say('No se pudo cargar la conexión');}
+if(/^#[A-Za-z]{4}$/.test(location.hash)){role='player';startPlayer(location.hash.slice(1));playerRender()}else home();
+}
+
+</script>
+</body>
+</html>
